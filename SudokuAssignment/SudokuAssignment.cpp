@@ -6,6 +6,7 @@ namespace fs = std::filesystem;
 
 const char SUDOKU_FILE_SIZE = 97;
 typedef char sudoku[9][9];
+typedef char sudokuSpace[9][9][10];
 
 bool readSudoku(const std::string& filename, sudoku& result) {
 	char buffer[SUDOKU_FILE_SIZE];
@@ -18,11 +19,103 @@ bool readSudoku(const std::string& filename, sudoku& result) {
 
 	for (char row = 0; row < 9; row++) {
 		for (char col = 0; col < 9; col++) {
-			char val = buffer[row*10+col] - '0';
+			char val = buffer[row * 10 + col] - '0';
 			result[row][col] = val <= 9 && val >= 1 ? val : 0;
 		}
 	}
 	return true;
+}
+
+
+bool solveSudoku(const sudoku& toSolve, sudoku& result)
+{
+	sudokuSpace possibleSolutions;
+	char tilesLeftToSolve = 0;
+	for (char row = 0; row < 9; row++)
+	{
+		for (char col = 0; col < 9; col++)
+		{
+			if (toSolve[row][col])
+			{
+				possibleSolutions[row][col][0] = toSolve[row][col];
+			}
+			else
+			{
+				tilesLeftToSolve++;
+				for (char i = 0; i < 10; i++)
+				{
+					possibleSolutions[row][col][i] = i;
+				}
+			}
+		}
+	}
+	char prevTileLeftToSolve = 9 * 9;
+	while (true) {
+		if (prevTileLeftToSolve == tilesLeftToSolve)
+		{
+			std::cout << "failed to solve! " << std::endl;
+			return false;
+		}
+		else
+			prevTileLeftToSolve = tilesLeftToSolve;
+
+		for (char row = 0; row < 9; row++) {
+			for (char col = 0; col < 9; col++) {
+				if (possibleSolutions[row][col][0]) {
+					continue;
+				}
+				//check row and col
+				for (char i = 0; i < 9; i++) {
+					char rowValue = possibleSolutions[row][i][0];
+					if (rowValue) {
+						possibleSolutions[row][col][rowValue] = 0;
+					}
+					char colValue = possibleSolutions[col][i][0];
+					if (colValue) {
+						possibleSolutions[row][col][colValue] = 0;
+					}
+				}
+				//check square
+				char squareRow = row / 3;
+				char squareCol = col / 3;
+				for (char srow = 0; srow < 3; srow++) {
+					for (char scol = 0; scol < 3; scol++) {
+						char sval = possibleSolutions[squareRow * srow][squareCol * scol][0];
+						if (sval) {
+							possibleSolutions[row][col][sval] = 0;
+						}
+					}
+				}
+				//check available solutions
+				char solution = 0;
+				char solutionCount = 0;
+				for (int i = 1; i <= 10; ++i) {
+					if (possibleSolutions[row][col][i]) {
+						solution = possibleSolutions[row][col][i];
+						solutionCount++;
+					}
+					if (solutionCount > 1)
+						break;
+				}
+				if (solutionCount == 1) {
+					possibleSolutions[row][col][0] = solution;
+					tilesLeftToSolve--;
+					if (tilesLeftToSolve == 0) {
+						std::cout << "SOLVED! " << std::endl;
+						for (char i = 0; i < 9; i++)
+						{
+							for (char j = 0; j < 9; j++)
+							{
+								std::cout << possibleSolutions[i][j][0];
+							}
+							std::cout << std::endl;
+						}
+						return true;
+					}
+				}
+			}
+		}
+	}
 }
 
 
@@ -39,13 +132,15 @@ int main(int argc, char* argv[])
 					std::cout << entry.path().filename() << std::endl;
 					std::cout << "Solve? y/n or quit: ";
 					std::getline(std::cin, select);
-					if (select == "y")
-					{
+					if (select == "y") {
 						sudoku toSolve;
-						readSudoku(entry.path().string(), toSolve);
+						if (readSudoku(entry.path().string(), toSolve)) {
+							sudoku solution;
+							solveSudoku(toSolve, solution);
+						}
+
 					}
-					else if (select == "n")
-					{
+					else if (select == "n") {
 						continue;
 					}
 					else {
