@@ -26,24 +26,34 @@ bool readSudoku(const std::string& filename, sudoku& result) {
 	return true;
 }
 
+void printPossible(const sudokuSpace& toPrint) {
+	for (char i = 0; i < 9; i++)
+	{
+		if (i % 3 == 0)
+			std::cout << "____________________" << std::endl;
+		for (char j = 0; j < 9; j++)
+		{
+			if (j % 3 == 0)
+				std::cout << '|';
+			std::cout << (int)toPrint[i][j][0] << " ";
+		}
+		std::cout << std::endl;
+	}
+}
 
 bool solveSudoku(const sudoku& toSolve, sudoku& result)
 {
 	sudokuSpace possibleSolutions;
 	char tilesLeftToSolve = 0;
-	for (char row = 0; row < 9; row++)
-	{
-		for (char col = 0; col < 9; col++)
-		{
-			if (toSolve[row][col])
-			{
+	for (char row = 0; row < 9; row++) {
+		for (char col = 0; col < 9; col++) {
+			if (toSolve[row][col]) {
 				possibleSolutions[row][col][0] = toSolve[row][col];
+				result[row][col] = possibleSolutions[row][col][0];
 			}
-			else
-			{
+			else {
 				tilesLeftToSolve++;
-				for (char i = 0; i < 10; i++)
-				{
+				for (char i = 0; i < 10; i++) {
 					possibleSolutions[row][col][i] = i;
 				}
 			}
@@ -58,19 +68,22 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 		}
 		else
 			prevTileLeftToSolve = tilesLeftToSolve;
+		std::cout << "Current State: " << std::endl;
+		printPossible(possibleSolutions);
 
 		for (char row = 0; row < 9; row++) {
 			for (char col = 0; col < 9; col++) {
 				if (possibleSolutions[row][col][0]) {
 					continue;
 				}
+
 				//check row and col
 				for (char i = 0; i < 9; i++) {
 					char rowValue = possibleSolutions[row][i][0];
 					if (rowValue) {
 						possibleSolutions[row][col][rowValue] = 0;
 					}
-					char colValue = possibleSolutions[col][i][0];
+					char colValue = possibleSolutions[i][col][0];
 					if (colValue) {
 						possibleSolutions[row][col][colValue] = 0;
 					}
@@ -80,7 +93,7 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 				char squareCol = col / 3;
 				for (char srow = 0; srow < 3; srow++) {
 					for (char scol = 0; scol < 3; scol++) {
-						char sval = possibleSolutions[squareRow * srow][squareCol * scol][0];
+						char sval = possibleSolutions[squareRow * 3 + srow][squareCol * 3 + scol][0];
 						if (sval) {
 							possibleSolutions[row][col][sval] = 0;
 						}
@@ -89,7 +102,7 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 				//check available solutions
 				char solution = 0;
 				char solutionCount = 0;
-				for (int i = 1; i <= 10; ++i) {
+				for (int i = 1; i < 10; ++i) {
 					if (possibleSolutions[row][col][i]) {
 						solution = possibleSolutions[row][col][i];
 						solutionCount++;
@@ -99,17 +112,11 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 				}
 				if (solutionCount == 1) {
 					possibleSolutions[row][col][0] = solution;
+					result[row][col] = solution;
 					tilesLeftToSolve--;
 					if (tilesLeftToSolve == 0) {
 						std::cout << "SOLVED! " << std::endl;
-						for (char i = 0; i < 9; i++)
-						{
-							for (char j = 0; j < 9; j++)
-							{
-								std::cout << possibleSolutions[i][j][0];
-							}
-							std::cout << std::endl;
-						}
+						printPossible(possibleSolutions);
 						return true;
 					}
 				}
