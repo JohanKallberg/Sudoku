@@ -4,39 +4,36 @@
 #include <filesystem>
 namespace fs = std::filesystem;
 
-typedef int sudoku[9][9];
+const char SUDOKU_FILE_SIZE = 97;
+typedef char sudoku[9][9];
 
 bool readSudoku(const std::string& filename, sudoku& result) {
+	char buffer[SUDOKU_FILE_SIZE];
 	std::ifstream file(filename);
-
 	if (!file.is_open()) {
-		std::cout << "Could not open: " << filename;
-		return false;
+		return 0;
 	}
+	file.read(buffer, SUDOKU_FILE_SIZE);
+	file.close();
 
-	std::string line;
-	for (int row = 0; row < 9; row++){
-		std::getline(file, line);
-		std::cout << "row " << row<< ": ";
-		for (int col = 0; col < 9; col++) {
-			int val = line[col] - '0';
+	for (char row = 0; row < 9; row++) {
+		for (char col = 0; col < 9; col++) {
+			char val = buffer[row*10+col] - '0';
 			result[row][col] = val <= 9 && val >= 1 ? val : 0;
 		}
 	}
-	file.close();
 	return true;
 }
 
+
 int main(int argc, char* argv[])
 {
-	const int SUDOKU_FILE_SIZE = 97;
 	fs::path working_dir = fs::current_path();
 	std::string select;
 	std::cout << "In Working dir " << working_dir << std::endl;
 	while (true) {
 		try {
 			// Iterate through directory
-			int index = 0;
 			for (const auto& entry : fs::directory_iterator(working_dir)) {
 				if (entry.is_regular_file() && entry.file_size() == SUDOKU_FILE_SIZE) {
 					std::cout << entry.path().filename() << std::endl;
