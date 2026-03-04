@@ -29,21 +29,6 @@ bool readSudoku(const std::string& filename, sudoku& result) {
 	return true;
 }
 
-void printPossible(const sudokuSpace& toPrint) {
-	for (char i = 0; i < 9; i++)
-	{
-		if (i % 3 == 0)
-			std::cout << "____________________" << std::endl;
-		for (char j = 0; j < 9; j++)
-		{
-			if (j % 3 == 0)
-				std::cout << '|';
-			std::cout << (int)toPrint[i][j][0] << " ";
-		}
-		std::cout << std::endl;
-	}
-}
-
 void printSudoku(const sudoku& toPrint) {
 	for (char i = 0; i < 9; i++)
 	{
@@ -59,15 +44,25 @@ void printSudoku(const sudoku& toPrint) {
 	}
 }
 
+std::string grade(const int difficulty) {
+	if (difficulty < 10)
+		return "Easy";
+	if (difficulty < 30)
+		return "Medium";
+	if (difficulty < 50)
+		return "Hard";
+	return "Samurai";
+}
+
 bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 {
 	sudokuSpace possibleSolutions;
 	char tilesLeftToSolve = 0;
+	result = toSolve;
 	for (char row = 0; row < 9; row++) {
 		for (char col = 0; col < 9; col++) {
 			if (toSolve[row][col]) {
 				possibleSolutions[row][col][0] = toSolve[row][col];
-				result[row][col] = possibleSolutions[row][col][0];
 			}
 			else {
 				tilesLeftToSolve++;
@@ -100,7 +95,6 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 			}
 			int validGuesses = 0;
 			difficulty += minRequiredGuesses;
-			int newguess = 1;
 			sudoku success{};
 			for (char i = 1; i < 10; i++) {
 				if (possibleSolutions[rowToGuess][colToGuess][i])
@@ -116,13 +110,13 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 						validGuesses++;
 						success = guessResult;
 					}
-					newguess++;
 				}
 			}
 			if (validGuesses == 1) {
 				result = success;
 				return true;
 			}
+			//to many valid solutions
 			return false;
 		}
 		prevTileLeftToSolve = tilesLeftToSolve;
@@ -172,55 +166,8 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 				}
 				else if (solutionCount == 0)
 				{
+					//no valid solution
 					return false;
-				}
-			}
-		}
-		// assign based on only possible
-		for (char row = 0; row < 9; row++) {
-			for (char col = 0; col < 9; col++) {
-				if (possibleSolutions[row][col][0]) {
-					continue;
-				}
-				//if one of the solutions don't appear in any other possible for the row, col, square it is correct.
-				for (char i = 1; i < 10; i++) {
-					if (!possibleSolutions[row][col][i]) {
-						continue;
-					}
-					char rowPossible = 0;
-					char colPossible = 0;
-					for (char j = 0; j < 9; j++) {
-						if (possibleSolutions[row][j][i] && col != j)
-							rowPossible++;
-						if (possibleSolutions[j][col][i] && row != j)
-							colPossible++;
-					}
-					if (!rowPossible || !colPossible) {
-
-						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
-						result[row][col] = possibleSolutions[row][col][i];
-						tilesLeftToSolve--;
-						difficulty += 1;
-						break;
-					}
-					char squarePossible = 0;
-					char squareRow = row / 3;
-					char squareCol = col / 3;
-					for (char srow = 0; srow < 3; srow++) {
-						for (char scol = 0; scol < 3; scol++) {
-							char sval = possibleSolutions[squareRow * 3 + srow][squareCol * 3 + scol][i];
-							if (sval && !(squareRow * 3 + srow == row && squareCol * 3 + scol == col)) {
-								squarePossible++;
-							}
-						}
-					}
-					if (!squarePossible) {
-						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
-						result[row][col] = possibleSolutions[row][col][i];
-						tilesLeftToSolve--;
-						difficulty += 1;
-						break;
-					}
 				}
 			}
 		}
@@ -246,12 +193,14 @@ int main(int argc, char* argv[])
 						if (readSudoku(entry.path().string(), toSolve)) {
 							sudoku solution{};
 							int difficulty = 0;
+							std::cout << "Starting Sudoku: " << std::endl;
+							printSudoku(toSolve);
 							if (solveSudoku(toSolve, solution, difficulty)) {
-								std::cout << "Solved " << entry.path().filename() << " difficulty " << difficulty << std::endl;
+								std::cout << "Solved " << entry.path().filename() << " with the grade " << grade(difficulty) << std::endl;
 								printSudoku(solution);
 							}
 							else {
-								std::cout << "Failed to solve" << entry.path().filename() << " difficulty " << difficulty << std::endl;
+								std::cout << "The soduku " << entry.path().filename() << " is not valid." << std::endl;
 							}
 						}
 
