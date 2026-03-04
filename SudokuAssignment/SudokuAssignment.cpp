@@ -2,11 +2,14 @@
 #include <fstream>
 #include <string>
 #include <filesystem>
+#include <array>
+
 namespace fs = std::filesystem;
 
 const char SUDOKU_FILE_SIZE = 97;
-typedef char sudoku[9][9];
-typedef char sudokuSpace[9][9][11];
+
+using sudoku = std::array<std::array<char, 9>, 9>;
+using sudokuSpace = std::array<std::array<std::array<char, 11>, 9>, 9>;
 
 bool readSudoku(const std::string& filename, sudoku& result) {
 	char buffer[SUDOKU_FILE_SIZE];
@@ -41,10 +44,24 @@ void printPossible(const sudokuSpace& toPrint) {
 	}
 }
 
+void printSudoku(const sudoku& toPrint) {
+	for (char i = 0; i < 9; i++)
+	{
+		if (i % 3 == 0)
+			std::cout << "____________________" << std::endl;
+		for (char j = 0; j < 9; j++)
+		{
+			if (j % 3 == 0)
+				std::cout << '|';
+			std::cout << (int)toPrint[i][j] << " ";
+		}
+		std::cout << std::endl;
+	}
+}
 
-
-bool solveSudoku(const sudoku& toSolve, sudoku& result)
+bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 {
+	printSudoku(toSolve);
 	sudokuSpace possibleSolutions;
 	char tilesLeftToSolve = 0;
 	for (char row = 0; row < 9; row++) {
@@ -61,15 +78,55 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 			}
 		}
 	}
+
 	char prevTileLeftToSolve = 9 * 9;
 	while (true) {
-		if (prevTileLeftToSolve == tilesLeftToSolve)
-		{
-			std::cout << "failed to solve! " << std::endl;
+		if (tilesLeftToSolve == 0) {
+			return true;
+		}
+		if (prevTileLeftToSolve == tilesLeftToSolve) {
+			//we have to guess (and we have to guess all possible solutions to make sure only one solution is possible) we count guesses is good for grading
+			char rowToGuess = 0;
+			char colToGuess = 0;
+			char minRequiredGuesses = 9;
+			for (char row = 0; row < 9; row++) {
+				for (char col = 0; col < 9; col++) {
+					if (possibleSolutions[row][col][0] || possibleSolutions[row][col][10] >= minRequiredGuesses) {
+						continue;
+					}
+					minRequiredGuesses = possibleSolutions[row][col][10];
+					rowToGuess = row;
+					colToGuess = col;
+				}
+			}
+			int validGuesses = 0;
+			difficulty += minRequiredGuesses;
+			int newguess = 1;
+			sudoku success{};
+			for (char i = 1; i < 10; i++) {
+				if (possibleSolutions[rowToGuess][colToGuess][i])
+				{
+					sudoku guess = result;
+					sudoku guessResult{};
+					guess[rowToGuess][colToGuess] = i;
+					int aggregateDifficulty = difficulty;
+
+					if (solveSudoku(guess, guessResult, aggregateDifficulty))
+					{
+						difficulty += aggregateDifficulty;
+						validGuesses++;
+						success = guessResult;
+					}
+					newguess++;
+				}
+			}
+			if (validGuesses == 1) {
+				result = success;
+				return true;
+			}
 			return false;
 		}
-		else
-			prevTileLeftToSolve = tilesLeftToSolve;
+		prevTileLeftToSolve = tilesLeftToSolve;
 		std::cout << "Current State: " << std::endl;
 		printPossible(possibleSolutions);
 		for (char row = 0; row < 9; row++) {
@@ -115,15 +172,16 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 					possibleSolutions[row][col][0] = solution;
 					result[row][col] = solution;
 					tilesLeftToSolve--;
-					if (tilesLeftToSolve == 0) {
-						std::cout << "SOLVED! " << std::endl;
-						printPossible(possibleSolutions);
-						return true;
-					}
+				}
+				else if (solutionCount == 0)
+				{
+					std::cout << "impossible " << (int)row << (int)col << std::endl;
+					// it is impossible abort
+					return false;
 				}
 			}
 		}
-
+		/*
 		// assign based on only possible
 		for (char row = 0; row < 9; row++) {
 			for (char col = 0; col < 9; col++) {
@@ -145,6 +203,7 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 					}
 					if (!rowPossible || !colPossible) {
 						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
+						result[row][col] = possibleSolutions[row][col][i];
 						tilesLeftToSolve--;
 						break;
 					}
@@ -161,14 +220,13 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result)
 					}
 					if (!squarePossible) {
 						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
+						result[row][col] = possibleSolutions[row][col][i];
 						tilesLeftToSolve--;
 						break;
 					}
 				}
 			}
-		}
-
-		//guess and brute force
+		}*/
 	}
 }
 
@@ -187,10 +245,17 @@ int main(int argc, char* argv[])
 					std::cout << "Solve? y/n or quit: ";
 					std::getline(std::cin, select);
 					if (select == "y") {
-						sudoku toSolve;
+						sudoku toSolve{};
 						if (readSudoku(entry.path().string(), toSolve)) {
-							sudoku solution;
-							solveSudoku(toSolve, solution);
+							sudoku solution{};
+							int difficulty = 0;
+							if (solveSudoku(toSolve, solution, difficulty)) {
+								std::cout << "Solved " << entry.path().filename() << " difficulty " << difficulty << std::endl;
+								printSudoku(solution);
+							}
+							else {
+								std::cout << "Failed to solve" << entry.path().filename() << " difficulty " << difficulty << std::endl;
+							}
 						}
 
 					}
