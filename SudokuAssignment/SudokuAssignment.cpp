@@ -61,7 +61,6 @@ void printSudoku(const sudoku& toPrint) {
 
 bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 {
-	printSudoku(toSolve);
 	sudokuSpace possibleSolutions;
 	char tilesLeftToSolve = 0;
 	for (char row = 0; row < 9; row++) {
@@ -127,8 +126,6 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 			return false;
 		}
 		prevTileLeftToSolve = tilesLeftToSolve;
-		std::cout << "Current State: " << std::endl;
-		printPossible(possibleSolutions);
 		for (char row = 0; row < 9; row++) {
 			for (char col = 0; col < 9; col++) {
 				if (possibleSolutions[row][col][0]) {
@@ -175,20 +172,17 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 				}
 				else if (solutionCount == 0)
 				{
-					std::cout << "impossible " << (int)row << (int)col << std::endl;
-					// it is impossible abort
 					return false;
 				}
 			}
 		}
-		/*
 		// assign based on only possible
 		for (char row = 0; row < 9; row++) {
 			for (char col = 0; col < 9; col++) {
 				if (possibleSolutions[row][col][0]) {
 					continue;
 				}
-				//if one of the solutions don't appear in any other possible for the row, col,square it is correct.
+				//if one of the solutions don't appear in any other possible for the row, col, square it is correct.
 				for (char i = 1; i < 10; i++) {
 					if (!possibleSolutions[row][col][i]) {
 						continue;
@@ -202,9 +196,11 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 							colPossible++;
 					}
 					if (!rowPossible || !colPossible) {
+
 						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
 						result[row][col] = possibleSolutions[row][col][i];
 						tilesLeftToSolve--;
+						difficulty += 1;
 						break;
 					}
 					char squarePossible = 0;
@@ -213,7 +209,7 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 					for (char srow = 0; srow < 3; srow++) {
 						for (char scol = 0; scol < 3; scol++) {
 							char sval = possibleSolutions[squareRow * 3 + srow][squareCol * 3 + scol][i];
-							if (sval && squareRow * 3 + srow != row && squareCol * 3 + scol != col) {
+							if (sval && !(squareRow * 3 + srow == row && squareCol * 3 + scol == col)) {
 								squarePossible++;
 							}
 						}
@@ -222,11 +218,12 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 						possibleSolutions[row][col][0] = possibleSolutions[row][col][i];
 						result[row][col] = possibleSolutions[row][col][i];
 						tilesLeftToSolve--;
+						difficulty += 1;
 						break;
 					}
 				}
 			}
-		}*/
+		}
 	}
 }
 
