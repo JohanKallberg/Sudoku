@@ -3,13 +3,19 @@
 #include <string>
 #include <filesystem>
 #include <array>
-
+#include <random>
 namespace fs = std::filesystem;
 
 const char SUDOKU_FILE_SIZE = 97;
 
 using sudoku = std::array<std::array<char, 9>, 9>;
 using sudokuSpace = std::array<std::array<std::array<char, 11>, 9>, 9>;
+enum class SudokuResult {
+	SUCCESS,
+	FAIL_INCOMPLETE,
+	FAIL_NO_SOLUTION
+};
+
 
 bool readSudoku(const std::string& filename, sudoku& result) {
 	char buffer[SUDOKU_FILE_SIZE];
@@ -54,8 +60,8 @@ std::string grade(const int difficulty) {
 	return "Samurai";
 }
 
-bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
-{
+
+SudokuResult solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty) {
 	sudokuSpace possibleSolutions;
 	char tilesLeftToSolve = 0;
 	result = toSolve;
@@ -63,6 +69,25 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 		for (char col = 0; col < 9; col++) {
 			if (toSolve[row][col]) {
 				possibleSolutions[row][col][0] = toSolve[row][col];
+				for (char i = 0; i < 9; i++) {
+					if (toSolve[row][col] == toSolve[row][i] && i != col) {
+						return SudokuResult::FAIL_NO_SOLUTION;
+					}
+					if (toSolve[row][col] == toSolve[i][col] && i != row) {
+						return SudokuResult::FAIL_NO_SOLUTION;
+					}
+				}
+				//eliminate by square
+				char squareRow = row / 3;
+				char squareCol = col / 3;
+				for (char srow = 0; srow < 3; srow++) {
+					for (char scol = 0; scol < 3; scol++) {
+						char sval = toSolve[squareRow * 3 + srow][squareCol * 3 + scol];
+						if (toSolve[row][col] == sval && !(row == squareRow * 3 + srow && col == squareCol * 3 + scol)) {
+							return SudokuResult::FAIL_NO_SOLUTION;
+						}
+					}
+				}
 			}
 			else {
 				tilesLeftToSolve++;
@@ -76,7 +101,7 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 	char prevTileLeftToSolve = 9 * 9;
 	while (true) {
 		if (tilesLeftToSolve == 0) {
-			return true;
+			return SudokuResult::SUCCESS;
 		}
 		if (prevTileLeftToSolve == tilesLeftToSolve) {
 			//we have to guess (and we have to guess all possible solutions to make sure only one solution is possible) we count guesses is good for grading
@@ -103,21 +128,25 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 					sudoku guessResult{};
 					guess[rowToGuess][colToGuess] = i;
 					int aggregateDifficulty = difficulty;
-
-					if (solveSudoku(guess, guessResult, aggregateDifficulty))
+					auto res = solveSudoku(guess, guessResult, aggregateDifficulty);
+					if (SudokuResult::SUCCESS == res)
 					{
 						difficulty += aggregateDifficulty;
 						validGuesses++;
 						success = guessResult;
 					}
+					else if (SudokuResult::FAIL_INCOMPLETE == res)
+						return res;
+
 				}
 			}
 			if (validGuesses == 1) {
 				result = success;
-				return true;
+				return SudokuResult::SUCCESS;
 			}
-			//to many valid solutions
-			return false;
+			else if (validGuesses > 1)
+				return SudokuResult::FAIL_INCOMPLETE;
+			return SudokuResult::FAIL_NO_SOLUTION;
 		}
 		prevTileLeftToSolve = tilesLeftToSolve;
 		for (char row = 0; row < 9; row++) {
@@ -166,14 +195,59 @@ bool solveSudoku(const sudoku& toSolve, sudoku& result, int& difficulty)
 				}
 				else if (solutionCount == 0)
 				{
-					//no valid solution
-					return false;
+					return SudokuResult::FAIL_NO_SOLUTION;
 				}
 			}
 		}
 	}
 }
 
+sudoku generate() {
+	std::random_device rd;
+	std::mt19937 gen(rd());
+	std::uniform_int_distribution<> dist(1, 9);
+	std::uniform_int_distribution<> sdist(0, 8);
+	sudoku generated{};
+	sudoku solve{};
+	int diff;
+	bool workingStart = false;
+	while (true) {
+		for (char i = 0; i < 15; i++) {
+			char row = sdist(gen);
+			char col = sdist(gen);
+			char guess = dist(gen);
+			generated[row][col] = guess;
+		}
+		if (solveSudoku(generated, solve, diff) != SudokuResult::FAIL_NO_SOLUTION)
+			break;
+		generated = {};
+	}
+	std::cout << "start generated" << std::endl;
+	while (true) {
+		char row = sdist(gen);
+		char col = sdist(gen);
+		char guess = dist(gen);
+		char prev = generated[row][col];
+		if (prev)
+			continue;
+		generated[row][col] = guess;
+		int difficulty = 0;
+		switch (solveSudoku(generated, solve, diff)) {
+		case SudokuResult::SUCCESS:
+			std::cout << "Generated grade " << grade(difficulty) << std::endl;
+			printSudoku(generated);
+			return generated;
+			break;
+		case SudokuResult::FAIL_INCOMPLETE:
+			continue;
+		case SudokuResult::FAIL_NO_SOLUTION:
+			generated[row][col] = prev;
+			break;
+		default:
+			break;
+		}
+	}
+}
 
 int main(int argc, char* argv[])
 {
@@ -186,27 +260,37 @@ int main(int argc, char* argv[])
 			for (const auto& entry : fs::directory_iterator(working_dir)) {
 				if (entry.is_regular_file() && entry.file_size() == SUDOKU_FILE_SIZE) {
 					std::cout << entry.path().filename() << std::endl;
-					std::cout << "Solve? y/n or quit: ";
+					std::cout << "Solve? y/n or generate new? g or  quit: q"<<std::endl;
 					std::getline(std::cin, select);
-					if (select == "y") {
+					if ("y" == select) {
 						sudoku toSolve{};
 						if (readSudoku(entry.path().string(), toSolve)) {
 							sudoku solution{};
 							int difficulty = 0;
 							std::cout << "Starting Sudoku: " << std::endl;
 							printSudoku(toSolve);
-							if (solveSudoku(toSolve, solution, difficulty)) {
+							switch (solveSudoku(toSolve, solution, difficulty)) {
+							case SudokuResult::SUCCESS:
 								std::cout << "Solved " << entry.path().filename() << " with the grade " << grade(difficulty) << std::endl;
 								printSudoku(solution);
-							}
-							else {
-								std::cout << "The soduku " << entry.path().filename() << " is not valid." << std::endl;
+								break;
+							case SudokuResult::FAIL_INCOMPLETE:
+								std::cout << "The soduku " << entry.path().filename() << " has more than one solution." << std::endl;
+								break;
+							case SudokuResult::FAIL_NO_SOLUTION:
+								std::cout << "The soduku " << entry.path().filename() << " has no valid solution." << std::endl;
+								break;
+							default:
+								break;
 							}
 						}
 
 					}
-					else if (select == "n") {
+					else if ("n" == select) {
 						continue;
+					}
+					else if ("g" == select) {
+						generate();
 					}
 					else {
 						return 0;
