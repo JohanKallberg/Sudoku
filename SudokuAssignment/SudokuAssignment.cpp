@@ -10,7 +10,11 @@ namespace fs = std::filesystem;
 const char SUDOKU_FILE_SIZE = 97;
 
 using sudoku = std::array<std::array<char, 9>, 9>;
+//sudokuSpace holds the currently solved tiles in [row][col][0] 
+//all currently considered solutions in [row][col][1..9]
+//and the number of considered solutions in [row][col][10]
 using sudokuSpace = std::array<std::array<std::array<char, 11>, 9>, 9>;
+
 enum class SudokuStatus {
 	UNVERIFIED,
 	SOLVED,
@@ -73,7 +77,8 @@ bool brokenStatus(const SudokuStatus status) {
 		break;
 	}
 }
-
+// remove any possible solutions from each tile in toUpdate that are not possible 
+// due to the number being pressent in the same row, col or square 
 SudokuStatus eliminateSolutions(sudokuSpace& toUpdate) {
 	for (char row = 0; row < 9; row++) {
 		for (char col = 0; col < 9; col++) {
@@ -121,6 +126,7 @@ SudokuStatus eliminateSolutions(sudokuSpace& toUpdate) {
 	return SudokuStatus::UNVERIFIED;
 }
 
+//From a sudoku create a sodukoSpace with possible solutions, perform the most basic validation of the sudoku and the space.
 SudokuStatus initSpace(const sudoku& solve, sudokuSpace& toInit, char& openTiles) {
 	openTiles = 0;
 	for (char row = 0; row < 9; row++) {
@@ -156,9 +162,9 @@ SudokuStatus initSpace(const sudoku& solve, sudokuSpace& toInit, char& openTiles
 		}
 	}
 	return eliminateSolutions(toInit);
-
 }
 
+// the algorithm propagates constraints through a sudokuSpace
 SudokuStatus solveSudoku(sudoku& solve, int& difficulty) {
 	sudokuSpace possibleSolutions;
 	char openTiles = 0;
@@ -172,7 +178,7 @@ SudokuStatus solveSudoku(sudoku& solve, int& difficulty) {
 			return SudokuStatus::SOLVED;
 		}
 		if (prevOpenTiles == openTiles) {
-			//we have to guess (and we have to guess all possible solutions to make sure only one solution is possible) we count guesses is good for grading
+			//we have to guess (and we have to guess all possible solutions to make sure only one solution is possible) we count guesses for grading
 			char rowToGuess = 0;
 			char colToGuess = 0;
 			char minRequiredGuesses = 9;
@@ -268,34 +274,9 @@ SudokuStatus solveSudoku(sudoku& solve, int& difficulty) {
 		}
 	}
 }
-	//this refacored version failes to solve the samurai sample, believes there are multiple solutions
-/*
-		prevOpenTiles = openTiles;
-		status = eliminateSolutions(possibleSolutions);
-		if (brokenStatus(status)) {
-			return status;
-		}
-		for (char row = 0; row < 9; row++) {
-			for (char col = 0; col < 9; col++) {
-				if (possibleSolutions[row][col][0]) {
-					continue;
-				}
-				if (1 == possibleSolutions[row][col][10]) {
-					for (int i = 1; i < 10; i++) {
-						if (possibleSolutions[row][col][i]) {
-							solve[row][col] = possibleSolutions[row][col][i];
-							break;
-						}
-					}
-					possibleSolutions[row][col][0] = solve[row][col];
-					openTiles--;
-				}
-			}
-		}
-	}
-}
-*/
 
+// Generate a Sudoku, this is a work in progress,
+// in some cases it's VERY slow and generally generates with easy grade
 sudoku generate() {
 	std::random_device rd;
 	std::mt19937 gen(rd());
